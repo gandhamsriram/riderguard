@@ -39,6 +39,15 @@ export default function SettingsModal({ isOpen, onClose, onSettingsUpdated }) {
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   const loadCurrentSettings = async () => {
     try {
       const data = await getSettings();
@@ -105,7 +114,7 @@ export default function SettingsModal({ isOpen, onClose, onSettingsUpdated }) {
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-box" style={{ maxWidth: '720px' }} onClick={(e) => e.stopPropagation()}>
+      <div className="modal-box" role="dialog" aria-modal="true" aria-label="RiderGuard Settings" style={{ maxWidth: '720px' }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
             <Sliders size={20} color="var(--accent-cyan)" />

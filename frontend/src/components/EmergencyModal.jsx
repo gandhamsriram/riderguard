@@ -174,7 +174,7 @@ export default function EmergencyModal({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-box" style={{ maxWidth: '680px' }} onClick={(e) => e.stopPropagation()}>
+      <div className="modal-box" role="dialog" aria-modal="true" aria-label="Emergency Alert Simulation" style={{ maxWidth: '680px' }} onClick={(e) => e.stopPropagation()}>
         {/* Modal Header */}
         <div className="modal-header" style={{ background: 'hsla(0, 84%, 60%, 0.12)', borderBottom: '1px solid hsla(0, 84%, 60%, 0.3)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>

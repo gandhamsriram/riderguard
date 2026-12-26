@@ -16,7 +16,9 @@ import {
   WifiOff,
   CheckCircle2,
   Flame,
+  Smartphone,
 } from 'lucide-react';
+import { getLiveStatus } from '../api';
 
 const DEFAULT_SCENARIOS = [
   { id: 'normal_riding', label: 'Normal Riding' },
@@ -48,6 +50,25 @@ export default function LiveMonitor({ onTriggerEmergency, onSessionSaved }) {
   const [savedNotice, setSavedNotice] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [reconnectToken, setReconnectToken] = useState(0);
+  const [connectedDevices, setConnectedDevices] = useState([]);
+
+  // Poll connected telemetry clients & active sessions
+  useEffect(() => {
+    let active = true;
+    const poll = () => {
+      getLiveStatus()
+        .then(res => {
+          if (active) setConnectedDevices(res.connected_devices || []);
+        })
+        .catch(() => {});
+    };
+    poll();
+    const id = setInterval(poll, 4000);
+    return () => {
+      active = false;
+      clearInterval(id);
+    };
+  }, []);
 
   const wsRef = useRef(null);
   const mapContainerRef = useRef(null);
@@ -158,7 +179,7 @@ export default function LiveMonitor({ onTriggerEmergency, onSessionSaved }) {
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
     const map = L.map(mapContainerRef.current, { zoomControl: true, attributionControl: false }).setView([12.9716, 77.5946], 15);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19, subdomains: 'abcd' }).addTo(map);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
     polylineRef.current = L.polyline([], { color: '#06b6d4', weight: 4, opacity: 0.9 }).addTo(map);
     const dotIcon = L.divIcon({
       className: 'live-rider-dot',
@@ -217,36 +238,36 @@ export default function LiveMonitor({ onTriggerEmergency, onSessionSaved }) {
     ],
   }), [labels, visibleWave]);
 
-  const chartOpts = {
+  const chartOpts = useMemo(() => ({
     responsive: true,
     maintainAspectRatio: false,
     animation: false,
     plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 11 } } } },
     scales: {
-      x: { ticks: { color: '#64748b', maxTicksLimit: 8, font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.05)' } },
-      y: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.08)' } },
+      x: { ticks: { color: '#64748b', maxTicksLimit: 8, font: { size: 10 } }, grid: { color: 'rgba(148,163,184,0.06)' } },
+      y: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: 'rgba(148,163,184,0.1)' } },
     },
-  };
+  }), []);
 
   const scoreColor = safetyScore >= 80 ? 'var(--status-safe)' : safetyScore >= 55 ? 'var(--accent-cyan)' : safetyScore >= 35 ? 'var(--accent-amber)' : 'var(--accent-rose)';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       {/* Control & Connection Bar */}
-      <div className="card" style={{ border: '1px solid hsla(186, 100%, 50%, 0.25)' }}>
+      <div className="card" style={{ borderColor: wsConnected ? 'var(--border-accent)' : 'rgba(239, 68, 68, 0.35)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.2rem' }}>
-              <Radio size={20} color="var(--accent-cyan)" />
-              <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.25rem', fontWeight: 700, color: '#fff' }}>
+            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.25rem' }}>
+              <Radio size={19} color="var(--accent-cyan)" />
+              <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.18rem', fontWeight: 700, color: '#fff' }}>
                 Live Telemetry Monitor
-              </h3>
+              </h2>
               <span className={`badge ${wsConnected ? 'badge-low' : 'badge-critical'}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
                 {wsConnected ? <><Wifi size={12} /> WS Connected</> : <><WifiOff size={12} /> Disconnected</>}
               </span>
-              <span className="badge badge-medium" style={{ fontSize: '0.7rem' }}>SIMULATED TELEMETRY</span>
+              <span className="badge badge-medium" style={{ fontSize: '0.68rem' }}>SIMULATED TELEMETRY</span>
             </div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+            <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
               Session: {sessionId ? sessionId.slice(0, 8) : '—'} • Packets: {packetCount} • State: {simState.toUpperCase()}
               {lastPacket?.timestamp ? ` • Last: ${lastPacket.timestamp.split(/[T ]/)[1]?.slice(0, 8)}` : ''}
             </div>
@@ -255,6 +276,7 @@ export default function LiveMonitor({ onTriggerEmergency, onSessionSaved }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
             <select
               className="form-select"
+              aria-label="Simulation scenario"
               value={scenario}
               onChange={(e) => {
                 setScenario(e.target.value);
@@ -267,6 +289,7 @@ export default function LiveMonitor({ onTriggerEmergency, onSessionSaved }) {
 
             <select
               className="form-select"
+              aria-label="Simulation speed"
               value={simSpeed}
               onChange={(e) => {
                 const sp = Number(e.target.value);
@@ -439,6 +462,62 @@ export default function LiveMonitor({ onTriggerEmergency, onSessionSaved }) {
           </div>
           <div ref={mapContainerRef} style={{ height: '275px', borderRadius: 'var(--radius-sm)', overflow: 'hidden' }} />
         </div>
+      </div>
+
+      {/* Connected Telemetry Clients & Active Sessions */}
+      <div className="card">
+        <div className="card-header">
+          <div className="card-title">
+            <Smartphone size={17} color="var(--accent-cyan)" />
+            <span>Connected Devices &amp; Active Sessions ({connectedDevices.length})</span>
+          </div>
+          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+            Real device telemetry and simulated sessions are explicitly distinguished
+          </span>
+        </div>
+        {connectedDevices.length === 0 ? (
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.84rem', textAlign: 'center', padding: '1rem' }}>
+            No active telemetry clients or simulator sessions connected yet.
+          </div>
+        ) : (
+          <div className="table-wrapper">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Device / Session</th>
+                  <th>Data Origin</th>
+                  <th>Packets</th>
+                  <th>Safety Score</th>
+                  <th>AI Behaviour</th>
+                  <th>Anomalies</th>
+                  <th>Last Seen</th>
+                </tr>
+              </thead>
+              <tbody>
+                {connectedDevices.map(dev => (
+                  <tr key={dev.session_id}>
+                    <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}>
+                      <strong>{dev.device_id}</strong>
+                      <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>{dev.session_id.slice(0, 14)}</div>
+                    </td>
+                    <td>
+                      <span className={`badge ${dev.is_simulated ? 'badge-medium' : 'badge-low'}`} style={{ fontSize: '0.65rem' }}>
+                        {dev.is_simulated ? 'SIMULATED' : 'REAL DEVICE'}
+                      </span>
+                    </td>
+                    <td style={{ fontFamily: 'var(--font-mono)' }}>{dev.packet_count}</td>
+                    <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>{Math.round(dev.safety_score ?? 100)}</td>
+                    <td>{dev.behavior || 'Normal Riding'}</td>
+                    <td style={{ fontFamily: 'var(--font-mono)' }}>{dev.anomaly_count ?? 0}</td>
+                    <td style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                      {dev.last_seen ? dev.last_seen.split(/[T ]/)[1]?.slice(0, 8) : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -10,9 +10,9 @@ Endpoints:
 import asyncio
 import json
 import logging
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Header, HTTPException
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from app.core.database import get_db
 from app.core.security import verify_optional_jwt
@@ -35,12 +35,41 @@ async def list_scenarios():
     return {"scenarios": SCENARIOS}
 
 
+class BatchIngestRequest(BaseModel):
+    device_id: str = Field(..., min_length=1, max_length=100)
+    session_id: Optional[str] = Field(None, max_length=100)
+    rider_id: Optional[str] = Field(None, max_length=100)
+    vehicle_id: Optional[str] = Field(None, max_length=100)
+    packets: List[TelemetryPacket] = Field(..., min_length=1, max_length=200)
+
+
+# Persistent per-device session engines for REST batch / offline sync
+_device_sessions: Dict[str, LiveSessionEngine] = {}
+
+
 @rest_router.get("/status")
 async def get_live_status():
-    """Return active live WebSocket sessions and ML inference readiness."""
+    """Return active live WebSocket sessions, connected telemetry clients, and ML readiness."""
+    connected = []
+    for sid, eng in list(_active_sessions.items()) + list(_device_sessions.items()):
+        connected.append({
+            "session_id": sid,
+            "device_id": eng.device_id or sid[:8],
+            "source": eng.source,
+            "is_simulated": eng.is_simulated,
+            "rider_id": eng.rider_id,
+            "vehicle_id": eng.vehicle_id,
+            "packet_count": eng.packet_count,
+            "anomaly_count": eng.anomaly_count,
+            "safety_score": eng.safety_score,
+            "last_seen": eng.last_seen,
+            "sensor_availability": eng.sensor_availability,
+            "behavior": eng.last_inference.get("predicted_label"),
+        })
     return {
         "active_connections": len(_active_sessions),
         "session_ids": list(_active_sessions.keys()),
+        "connected_devices": connected,
         "ml_status": model_manager.get_status(),
     }
 
@@ -70,9 +99,9 @@ async def ingest_mobile_packet(
     authorization: Optional[str] = Header(None),
 ):
     """
-    Documented REST ingestion endpoint for future Android/IoT hardware clients.
-    NOTE: Smartphone hardware integration is not bundled; this endpoint validates
-    and evaluates a single packet statelessly when called by an external device.
+    Documented REST ingestion endpoint for external telemetry clients.
+    NOTE: This endpoint validates and evaluates a single packet statelessly
+    when called by an external sensor or IoT telemetry client.
     """
     verify_optional_jwt(authorization)
     engine = LiveSessionEngine(
@@ -84,11 +113,71 @@ async def ingest_mobile_packet(
     update = await engine.process_packet(packet.model_dump())
     return {
         "accepted": True,
+        "duplicate": bool(update.get("duplicate", False)),
         "device_id": packet.device_id,
         "packet_count": update["packet_count"],
         "alerts": update["alerts"],
         "safety_score": update["safety_score"],
         "ml": update["ml"],
+    }
+
+
+@rest_router.post("/ingest/batch")
+async def ingest_mobile_batch(
+    batch: BatchIngestRequest,
+    authorization: Optional[str] = Header(None),
+):
+    """
+    Efficient batched packet ingestion & offline-queue synchronization endpoint
+    for external telemetry clients. Preserves original timestamps and prevents
+    duplicate packets using `packet_id`.
+    """
+    verify_optional_jwt(authorization)
+    sid = batch.session_id or f"mobile-{batch.device_id}"
+    engine = _device_sessions.get(sid)
+    if engine is None:
+        is_sim = all(p.is_simulated for p in batch.packets)
+        engine = LiveSessionEngine(
+            session_id=sid,
+            scenario="device_stream",
+            source="simulator" if is_sim else "device",
+            is_simulated=is_sim,
+        )
+        engine.device_id = batch.device_id
+        engine.rider_id = batch.rider_id
+        engine.vehicle_id = batch.vehicle_id
+        _device_sessions[sid] = engine
+
+    accepted = 0
+    duplicates = 0
+    all_alerts = []
+    last_update = None
+
+    for pkt in batch.packets:
+        payload = pkt.model_dump()
+        payload.setdefault("device_id", batch.device_id)
+        if not payload.get("rider_id") and batch.rider_id:
+            payload["rider_id"] = batch.rider_id
+        if not payload.get("vehicle_id") and batch.vehicle_id:
+            payload["vehicle_id"] = batch.vehicle_id
+        upd = await engine.process_packet(payload)
+        if upd.get("duplicate"):
+            duplicates += 1
+        else:
+            accepted += 1
+        if upd.get("alerts"):
+            all_alerts.extend(upd["alerts"])
+        last_update = upd
+
+    return {
+        "session_id": sid,
+        "device_id": batch.device_id,
+        "accepted": accepted,
+        "duplicates_ignored": duplicates,
+        "total_packets_in_session": engine.packet_count,
+        "safety_score": last_update["safety_score"] if last_update else engine.safety_score,
+        "ml": last_update["ml"] if last_update else engine.last_inference,
+        "alerts": all_alerts,
     }
 
 
@@ -101,6 +190,16 @@ async def websocket_live(websocket: WebSocket):
       - Direct sensor packet ingestion: {"action": "packet", "data": {...}} or raw packet dict
     Each connection owns its own isolated LiveSessionEngine & simulator instance.
     """
+    # Optional JWT authentication for WebSocket when AUTH_REQUIRED=True
+    try:
+        auth_header = websocket.headers.get("authorization")
+        if not auth_header and websocket.query_params.get("token"):
+            auth_header = f"Bearer {websocket.query_params.get('token')}"
+        verify_optional_jwt(auth_header)
+    except HTTPException as exc:
+        await websocket.close(code=1008, reason=str(exc.detail)[:120])
+        return
+
     await websocket.accept()
     engine = LiveSessionEngine(scenario="safe_commuting", source="simulator", is_simulated=True)
     simulator = LiveTelemetrySimulator(scenario="safe_commuting", seed=42, hz=10.0)

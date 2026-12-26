@@ -1,18 +1,56 @@
-import React from 'react';
-import { 
-  ShieldCheck, 
-  AlertTriangle, 
-  Activity, 
-  CheckCircle, 
-  XCircle, 
-  Cpu, 
-  Gauge, 
-  Flame, 
-  Radio, 
-  FileText 
+import React, { useMemo } from 'react';
+import {
+  ShieldCheck,
+  AlertTriangle,
+  Activity,
+  CheckCircle,
+  XCircle,
+  Cpu,
+  Gauge,
+  Flame,
+  Radio,
+  FileText,
+  Clock,
+  ArrowRight,
+  Layers,
+  Sparkles,
 } from 'lucide-react';
 
-export default function OverviewDashboard({ analysis, onOpenEmergency }) {
+export default function OverviewDashboard({
+  analysis,
+  historyList = [],
+  predictiveSummary = null,
+  onOpenEmergency,
+  onSelectTrip,
+  onNavigate,
+}) {
+  const platformStats = useMemo(() => {
+    const list = Array.isArray(historyList) ? historyList : [];
+    const totalTrips = list.length;
+    const totalEvents = list.reduce((sum, item) => sum + (Number(item.event_count) || 0), 0);
+    const scored = list.filter(item => item.safety_score != null);
+    const avgScore = scored.length
+      ? Math.round(scored.reduce((sum, item) => sum + Number(item.safety_score), 0) / scored.length)
+      : null;
+
+    const buckets = { lower: 0, moderate: 0, elevated: 0, high: 0 };
+    for (const item of list) {
+      const cls = (item.risk_classification || '').toLowerCase();
+      if (cls.includes('lower') || cls === 'low') buckets.lower += 1;
+      else if (cls.includes('moderate')) buckets.moderate += 1;
+      else if (cls.includes('elevated')) buckets.elevated += 1;
+      else if (cls.includes('high') || cls.includes('critical')) buckets.high += 1;
+    }
+
+    return {
+      totalTrips,
+      totalEvents,
+      avgScore,
+      buckets,
+      recentTrips: list.slice(0, 4),
+    };
+  }, [historyList]);
+
   if (!analysis) return null;
 
   const score = Math.round(analysis.safety_score);
@@ -41,9 +79,137 @@ export default function OverviewDashboard({ analysis, onOpenEmergency }) {
   const crashDetected = analysis.accident_detection?.detected;
   const eventCount = analysis.events?.length || 0;
   const totalRows = analysis.data_quality?.total_rows || 0;
+  const recentWarnings = predictiveSummary?.recent_warnings || [];
+  const riskPred = predictiveSummary?.latest_prediction || null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      {/* Platform Overview Strip (real SQLite-backed metrics) */}
+      {platformStats.totalTrips > 0 && (
+        <div className="card" style={{ padding: '1rem 1.25rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.9rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Layers size={16} color="var(--accent-cyan)" />
+              <span style={{ fontFamily: 'var(--font-display)', fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                Platform Summary
+              </span>
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                Live totals across stored analyses
+              </span>
+            </div>
+            {onNavigate && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => onNavigate('history')}>
+                  Trip History <ArrowRight size={13} />
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => onNavigate('intelligence')}>
+                  Rider Intelligence <ArrowRight size={13} />
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.85rem', alignItems: 'center' }}>
+            <div style={{ padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-sm)', background: 'var(--bg-input)', border: '1px solid var(--border-subtle)' }}>
+              <div className="metric-label">Total Analyses / Trips</div>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.25rem', fontWeight: 700, marginTop: '0.12rem' }}>{platformStats.totalTrips}</div>
+            </div>
+            <div style={{ padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-sm)', background: 'var(--bg-input)', border: '1px solid var(--border-subtle)' }}>
+              <div className="metric-label">Monitored Events</div>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.25rem', fontWeight: 700, marginTop: '0.12rem' }}>{platformStats.totalEvents}</div>
+            </div>
+            <div style={{ padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-sm)', background: 'var(--bg-input)', border: '1px solid var(--border-subtle)' }}>
+              <div className="metric-label">Average Safety Score</div>
+              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.25rem', fontWeight: 700, color: platformStats.avgScore != null ? getScoreColor(platformStats.avgScore) : 'var(--text-muted)', marginTop: '0.12rem' }}>
+                {platformStats.avgScore != null ? `${platformStats.avgScore} / 100` : '—'}
+              </div>
+            </div>
+            <div style={{ padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-sm)', background: 'var(--bg-input)', border: '1px solid var(--border-subtle)' }}>
+              <div className="metric-label" style={{ marginBottom: '0.35rem' }}>Risk Distribution</div>
+              <div className="risk-bar-track" role="img" aria-label={`Lower ${platformStats.buckets.lower}, Moderate ${platformStats.buckets.moderate}, Elevated ${platformStats.buckets.elevated}, High ${platformStats.buckets.high}`}>
+                {platformStats.buckets.lower > 0 && <div style={{ width: `${(platformStats.buckets.lower / platformStats.totalTrips) * 100}%`, background: 'var(--status-safe)' }} title={`Lower risk: ${platformStats.buckets.lower}`} />}
+                {platformStats.buckets.moderate > 0 && <div style={{ width: `${(platformStats.buckets.moderate / platformStats.totalTrips) * 100}%`, background: 'var(--status-mod)' }} title={`Moderate risk: ${platformStats.buckets.moderate}`} />}
+                {platformStats.buckets.elevated > 0 && <div style={{ width: `${(platformStats.buckets.elevated / platformStats.totalTrips) * 100}%`, background: 'var(--status-elevated)' }} title={`Elevated risk: ${platformStats.buckets.elevated}`} />}
+                {platformStats.buckets.high > 0 && <div style={{ width: `${(platformStats.buckets.high / platformStats.totalTrips) * 100}%`, background: 'var(--status-critical)' }} title={`High risk: ${platformStats.buckets.high}`} />}
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.66rem', color: 'var(--text-muted)', marginTop: '0.28rem', fontFamily: 'var(--font-mono)' }}>
+                <span style={{ color: '#34d399' }}>L:{platformStats.buckets.lower}</span>
+                <span style={{ color: '#38bdf8' }}>M:{platformStats.buckets.moderate}</span>
+                <span style={{ color: '#fbbf24' }}>E:{platformStats.buckets.elevated}</span>
+                <span style={{ color: '#f87171' }}>H:{platformStats.buckets.high}</span>
+              </div>
+            </div>
+          </div>
+
+          {(platformStats.recentTrips.length > 0 || riskPred || recentWarnings.length > 0) && (
+            <div className="grid-2" style={{ marginTop: '0.9rem', gap: '0.85rem' }}>
+              <div style={{ padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-sm)', background: 'rgba(7, 11, 20, 0.4)', border: '1px solid var(--border-subtle)' }}>
+                <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.45rem' }}>
+                  <Clock size={13} color="var(--accent-cyan)" /> Recent Trips
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.32rem' }}>
+                  {platformStats.recentTrips.map((t) => {
+                    const active = t.id === analysis.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => onSelectTrip && onSelectTrip(t.id)}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '0.6rem',
+                          width: '100%',
+                          padding: '0.35rem 0.55rem',
+                          borderRadius: 'var(--radius-sm)',
+                          border: `1px solid ${active ? 'var(--border-accent)' : 'transparent'}`,
+                          background: active ? 'var(--accent-cyan-soft)' : 'transparent',
+                          color: 'var(--text-main)',
+                          fontSize: '0.77rem',
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                        }}
+                      >
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.filename}</span>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: t.safety_score != null ? getScoreColor(t.safety_score) : 'var(--text-muted)', flexShrink: 0 }}>
+                          {t.safety_score != null ? Math.round(t.safety_score) : '—'}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div style={{ padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-sm)', background: 'rgba(7, 11, 20, 0.4)', border: '1px solid var(--border-subtle)' }}>
+                <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.45rem' }}>
+                  <Sparkles size={13} color="var(--accent-amber)" /> Predictive Risk &amp; Alerts
+                </div>
+                {riskPred ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', fontSize: '0.78rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                      <span style={{ color: 'var(--text-secondary)' }}>Latest Risk Score:</span>
+                      <span className={`badge ${riskPred.risk_level === 'CRITICAL' ? 'badge-critical' : riskPred.risk_level === 'HIGH' ? 'badge-high' : riskPred.risk_level === 'MODERATE' ? 'badge-medium' : 'badge-low'}`}>
+                        {riskPred.risk_score} • {riskPred.risk_level}
+                      </span>
+                    </div>
+                    <div style={{ color: 'var(--text-muted)', fontSize: '0.74rem', lineHeight: 1.4 }}>
+                      {recentWarnings.length > 0
+                        ? `${recentWarnings.length} early warning(s) recorded. Latest: ${recentWarnings[0].title || recentWarnings[0].message || 'Review in AI Intelligence Center.'}`
+                        : 'No active early warnings flagged across stored trips.'}
+                    </div>
+                  </div>
+                ) : (
+                  <div style={{ color: 'var(--text-muted)', fontSize: '0.76rem' }}>
+                    Open Rider Intelligence to compute predictive risk assessments and early warnings.
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Hero Score Gauge & Verdict Banner */}
       <div className="score-hero-container">
         <div className="score-gauge-box">

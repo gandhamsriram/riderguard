@@ -239,6 +239,60 @@ async def init_db():
                 ON geofence_events(geofence_id);
             CREATE INDEX IF NOT EXISTS idx_vehicle_health_status
                 ON vehicle_health_indicators(status);
+
+            -- Phase 8: Advanced AI & Predictive Safety
+            CREATE TABLE IF NOT EXISTS rider_risk_predictions (
+                id TEXT PRIMARY KEY,
+                analysis_id TEXT,
+                rider_id TEXT,
+                risk_score REAL NOT NULL,
+                risk_level TEXT NOT NULL,
+                trend TEXT,
+                uncertainty TEXT,
+                contributing_factors_json TEXT,
+                explanation TEXT,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (analysis_id) REFERENCES analyses(id) ON DELETE SET NULL,
+                FOREIGN KEY (rider_id) REFERENCES rider_profiles(id) ON DELETE SET NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS early_warnings (
+                id TEXT PRIMARY KEY,
+                analysis_id TEXT,
+                fingerprint TEXT UNIQUE,
+                severity TEXT NOT NULL,
+                category TEXT NOT NULL,
+                title TEXT NOT NULL,
+                message TEXT NOT NULL,
+                evidence TEXT,
+                timestamp TEXT,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (analysis_id) REFERENCES analyses(id) ON DELETE SET NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS rider_behavior_baselines (
+                id TEXT PRIMARY KEY,
+                rider_id TEXT UNIQUE,
+                trip_count INTEGER DEFAULT 0,
+                metrics_json TEXT,
+                updated_at TEXT NOT NULL,
+                FOREIGN KEY (rider_id) REFERENCES rider_profiles(id) ON DELETE SET NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS predictive_model_evaluations (
+                id TEXT PRIMARY KEY,
+                model_version TEXT NOT NULL,
+                dataset_type TEXT NOT NULL,
+                metrics_json TEXT NOT NULL,
+                evaluated_at TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_risk_pred_created_at
+                ON rider_risk_predictions(created_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_early_warnings_created_at
+                ON early_warnings(created_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_model_eval_at
+                ON predictive_model_evaluations(evaluated_at DESC);
         """)
 
         # Non-destructive column migrations for existing databases

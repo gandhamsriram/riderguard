@@ -14,7 +14,9 @@ import {
   Trash2,
   ShieldCheck,
   Clock,
+  Sparkles,
 } from 'lucide-react';
+import AiIntelligenceCenter from './AiIntelligenceCenter';
 import {
   getHistory,
   getIntelligenceOverview,
@@ -39,6 +41,7 @@ import {
 
 const SUB_TABS = [
   { id: 'overview', label: 'Overview', icon: BrainCircuit },
+  { id: 'ai-center', label: 'AI Intelligence Center', icon: Sparkles },
   { id: 'recommendations', label: 'Recommendations', icon: Lightbulb },
   { id: 'history', label: 'Safety History', icon: TrendingUp },
   { id: 'timeline', label: 'Accident Timeline', icon: Clock },
@@ -125,7 +128,7 @@ export default function RiderIntelligence({ currentAnalysisId = null }) {
     if (subTab !== 'geofences' || !mapContainerRef.current) return;
     if (!mapRef.current) {
       const map = L.map(mapContainerRef.current, { zoomControl: true, attributionControl: false }).setView([geoForm.center_lat, geoForm.center_lon], 13);
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19, subdomains: 'abcd' }).addTo(map);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
       map.on('click', (e) => {
         setGeoForm(prev => ({ ...prev, center_lat: Number(e.latlng.lat.toFixed(6)), center_lon: Number(e.latlng.lng.toFixed(6)) }));
       });
@@ -195,15 +198,18 @@ export default function RiderIntelligence({ currentAnalysisId = null }) {
           </button>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+        <div className="sub-tabs" role="tablist" aria-label="Rider Intelligence Sections">
           {SUB_TABS.map(t => {
             const Icon = t.icon;
+            const active = subTab === t.id;
             return (
               <button
                 key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => setSubTab(t.id)}
-                className={`btn btn-sm ${subTab === t.id ? 'btn-primary' : 'btn-ghost'}`}
-                style={{ fontSize: '0.78rem' }}
+                className={`sub-tab-btn ${active ? 'active' : ''}`}
               >
                 <Icon size={14} /> {t.label}
               </button>
@@ -289,6 +295,11 @@ export default function RiderIntelligence({ currentAnalysisId = null }) {
           </div>
           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{overview.disclaimer}</div>
         </>
+      )}
+
+      {/* AI INTELLIGENCE CENTER (Phase 8) */}
+      {subTab === 'ai-center' && (
+        <AiIntelligenceCenter trips={trips} initialAnalysisId={currentAnalysisId || ''} />
       )}
 
       {/* RECOMMENDATIONS */}

@@ -369,3 +369,28 @@ export async function deleteVehicle(id) {
   if (!res.ok) throw new Error('Failed to delete vehicle profile');
   return res.json();
 }
+
+export async function getLiveStatus() {
+  const res = await fetch(`${API_BASE}/live/status`);
+  if (!res.ok) throw new Error('Failed to load live device status');
+  return res.json();
+}
+
+// ── Phase 8: Predictive Safety & AI Intelligence Center ─────────────
+export async function getPredictiveOverview() {
+  const res = await fetch(`${API_BASE}/predictive/overview`);
+  if (!res.ok) throw new Error('Failed to load predictive overview');
+  return res.json();
+}
+
+export async function runPredictiveScan() {
+  const res = await fetch(`${API_BASE}/predictive/risk-predictions/run`, { method: 'POST' });
+  if (!res.ok) throw new Error('Failed to run risk predictions');
+  return res.json();
+}
+
+export async function getCrashPatterns(analysisId) {
+  const res = await fetch(`${API_BASE}/predictive/crash-patterns/${analysisId}`);
+  if (!res.ok) throw new Error('Failed to load crash patterns');
+  return res.json();
+}

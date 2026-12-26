@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from app.core.config import settings
 from app.core.database import init_db, apply_persisted_settings
 from app.core.security import SecurityHeadersMiddleware, RateLimitMiddleware
-from app.api import upload, analysis, history, settings_api, reports, demo, analytics_api, ml_api, live_ws, rider_intelligence
+from app.api import upload, analysis, history, settings_api, reports, demo, analytics_api, ml_api, live_ws, rider_intelligence, predictive_api
 
 logging.basicConfig(
     level=logging.INFO if settings.DEBUG else logging.WARNING,
@@ -58,6 +58,7 @@ app.include_router(rider_intelligence.vehicles_router, prefix="/api/vehicles", t
 app.include_router(rider_intelligence.intelligence_router, prefix="/api/intelligence", tags=["Rider Intelligence"])
 app.include_router(rider_intelligence.geofences_router, prefix="/api/geofences", tags=["Geofencing"])
 app.include_router(rider_intelligence.vehicle_health_router, prefix="/api/vehicle-health", tags=["Vehicle Health"])
+app.include_router(predictive_api.router, prefix="/api/predictive", tags=["Predictive Safety"])
 
 
 @app.get("/api/health")

@@ -31,6 +31,10 @@ logger = logging.getLogger(__name__)
 
 class TelemetryPacket(BaseModel):
     """Validated incoming sensor packet (from simulator or future mobile client)."""
+    packet_id: Optional[str] = Field(None, max_length=100)
+    session_id: Optional[str] = Field(None, max_length=100)
+    rider_id: Optional[str] = Field(None, max_length=100)
+    vehicle_id: Optional[str] = Field(None, max_length=100)
     timestamp: Optional[str] = None
     accel_x: float = Field(..., ge=-50.0, le=50.0)
     accel_y: float = Field(..., ge=-50.0, le=50.0)
@@ -41,9 +45,11 @@ class TelemetryPacket(BaseModel):
     speed: Optional[float] = Field(None, ge=0.0, le=350.0)
     gps_lat: Optional[float] = Field(None, ge=-90.0, le=90.0)
     gps_lon: Optional[float] = Field(None, ge=-180.0, le=180.0)
+    gps_accuracy_m: Optional[float] = Field(None, ge=0.0, le=5000.0)
     gps_source: str = "device"
     is_simulated: bool = False
     device_id: Optional[str] = None
+    sensor_availability: Optional[Dict[str, bool]] = None
 
 
 class LiveSessionEngine:
@@ -88,6 +94,14 @@ class LiveSessionEngine:
         self._recent_deductions: Deque[Dict[str, Any]] = deque(maxlen=10)
         self._post_impact_low_speed_count = 0
         self._had_crash_spike = False
+        # Phase 7: Duplicate packet prevention & device metadata
+        self._seen_packet_ids: Deque[str] = deque(maxlen=1000)
+        self._seen_packet_set: set = set()
+        self.device_id: Optional[str] = None
+        self.rider_id: Optional[str] = None
+        self.vehicle_id: Optional[str] = None
+        self.last_seen: Optional[str] = None
+        self.sensor_availability: Dict[str, bool] = {}
 
     def _should_emit_alert(self, category: str) -> bool:
         now = time.monotonic()
@@ -149,9 +163,39 @@ class LiveSessionEngine:
         }
 
     async def process_packet(self, raw_payload: Dict[str, Any]) -> Dict[str, Any]:
-        """Validate, buffer, detect events/anomalies, and return real-time state update."""
+        """Validate, deduplicate, buffer, detect events/anomalies, and return real-time state update."""
         pkt = TelemetryPacket(**raw_payload)
+
+        # Duplicate packet prevention for retried/offline-synced packets
+        if pkt.packet_id:
+            if pkt.packet_id in self._seen_packet_set:
+                return {
+                    "type": "duplicate_ignored",
+                    "session_id": self.session_id,
+                    "packet_id": pkt.packet_id,
+                    "duplicate": True,
+                    "packet_count": self.packet_count,
+                    "safety_score": self.safety_score,
+                    "ml": self.last_inference,
+                    "alerts": [],
+                }
+            if len(self._seen_packet_ids) >= self._seen_packet_ids.maxlen:
+                oldest = self._seen_packet_ids.popleft()
+                self._seen_packet_set.discard(oldest)
+            self._seen_packet_ids.append(pkt.packet_id)
+            self._seen_packet_set.add(pkt.packet_id)
+
+        if pkt.device_id:
+            self.device_id = pkt.device_id
+        if pkt.rider_id:
+            self.rider_id = pkt.rider_id
+        if pkt.vehicle_id:
+            self.vehicle_id = pkt.vehicle_id
+        if pkt.sensor_availability:
+            self.sensor_availability = pkt.sensor_availability
+
         ts = pkt.timestamp or datetime.now(timezone.utc).isoformat()
+        self.last_seen = ts
         accel_mag = math.sqrt(pkt.accel_x ** 2 + pkt.accel_y ** 2 + pkt.accel_z ** 2)
         gyro_mag = math.sqrt((pkt.gyro_x or 0.0) ** 2 + (pkt.gyro_y or 0.0) ** 2 + (pkt.gyro_z or 0.0) ** 2)
 
