@@ -5,10 +5,7 @@ import {
   FileDown, 
   ArrowUpRight, 
   RefreshCw, 
-  ShieldCheck, 
-  AlertTriangle,
-  Flame,
-  CheckCircle2
+  Flame
 } from 'lucide-react';
 import { getHistory, deleteAnalysis, getAnalysis, getReportDownloadUrl } from '../api';
 
@@ -177,6 +174,9 @@ export default function HistoryView({ onLoadAnalysis, currentAnalysisId }) {
                       }}>
                         {item.risk_classification ? item.risk_classification.replace(/_/g, ' ') : 'PENDING'}
                       </span>
+                      <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.2rem', fontFamily: 'var(--font-mono)' }}>
+                        {item.analysis_method || 'rule_based'}
+                      </div>
                     </td>
 
                     <td style={{ fontFamily: 'var(--font-mono)' }}>

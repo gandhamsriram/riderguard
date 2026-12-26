@@ -286,4 +286,27 @@ def extract_features(df: pd.DataFrame) -> Dict[str, Any]:
     features["valid_accel_samples"] = int(enriched["accel_magnitude"].notna().sum()) if features["has_accel"] else 0
     features["valid_gyro_samples"] = int(enriched["gyro_magnitude"].notna().sum()) if features["has_gyro"] else 0
 
+    # Phase 2: Advanced signal processing (gravity removal, optional orientation, resampled stats)
+    # Raw columns (accel_x/y/z, accel_magnitude) remain completely untouched.
+    if features["has_accel"]:
+        from app.analytics.signal_processing import process_signals
+        enriched, sp_meta = process_signals(enriched)
+        features["signal_processing"] = sp_meta
+        if sp_meta.get("gravity_removed"):
+            features["linear_accel_mean"] = sp_meta.get("linear_accel_mean_g")
+            features["linear_accel_max"] = sp_meta.get("linear_accel_max_g")
+            features["linear_accel_std"] = sp_meta.get("linear_accel_std_g")
+        if sp_meta.get("orientation_estimated"):
+            features["has_orientation"] = True
+        else:
+            features["has_orientation"] = False
+    else:
+        features["has_orientation"] = False
+        features["signal_processing"] = {
+            "gravity_removed": False,
+            "orientation_estimated": False,
+            "orientation_note": "Orientation estimation unavailable: missing 3-axis accelerometer.",
+            "resampling_applied": False,
+        }
+
     return {"features": features, "enriched_df": enriched}

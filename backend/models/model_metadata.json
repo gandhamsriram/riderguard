@@ -1,0 +1,306 @@
+{
+  "model_version": "rf-if-v2.0-exp",
+  "schema_version": "1.0",
+  "feature_names": [
+    "accel_mean",
+    "accel_std",
+    "accel_rms",
+    "accel_max",
+    "accel_p2p",
+    "accel_energy",
+    "linear_accel_mean",
+    "linear_accel_std",
+    "linear_accel_max",
+    "jerk_abs_mean",
+    "jerk_abs_max",
+    "gyro_mean",
+    "gyro_std",
+    "gyro_var",
+    "gyro_max",
+    "accel_gyro_corr",
+    "speed_mean",
+    "speed_change_rate_mean",
+    "speed_change_rate_min",
+    "speed_post_drop_ratio",
+    "fft_dom_freq_hz",
+    "fft_spectral_energy",
+    "fft_high_freq_ratio"
+  ],
+  "classes": [
+    "abrupt_turning",
+    "aggressive_acceleration",
+    "harsh_braking",
+    "normal_riding",
+    "pothole_impact",
+    "suspected_crash"
+  ],
+  "trained_at": "2026-12-26T17:04:57.522999+00:00",
+  "dataset_type": "synthetic_experimental",
+  "experimental": true,
+  "note": "Experimental v2.0 models trained on diverse synthetic riding trips (steady cruise, moderate accel, smooth braking, ordinary turns + 5 abnormal classes). Metrics reflect held-out synthetic trips only and are NOT validated real-world accident accuracy.",
+  "split_strategy": "GroupShuffleSplit by trip_id (75% train / 25% held-out test, zero window leakage)",
+  "training_corpus": {
+    "total_trips": 60,
+    "train_trip_count": 45,
+    "test_trip_count": 15,
+    "train_windows": 855,
+    "test_windows": 285,
+    "train_class_distribution": {
+      "normal_riding": 450,
+      "harsh_braking": 90,
+      "aggressive_acceleration": 90,
+      "abrupt_turning": 90,
+      "pothole_impact": 90,
+      "suspected_crash": 45
+    },
+    "test_class_distribution": {
+      "normal_riding": 150,
+      "harsh_braking": 30,
+      "aggressive_acceleration": 30,
+      "abrupt_turning": 30,
+      "pothole_impact": 30,
+      "suspected_crash": 15
+    },
+    "seed": 2026
+  },
+  "evaluation": {
+    "random_forest": {
+      "accuracy": 1.0,
+      "precision_macro": 1.0,
+      "recall_macro": 1.0,
+      "f1_macro": 1.0,
+      "f1_weighted": 1.0,
+      "roc_auc_ovr_macro": 1.0,
+      "confusion_matrix": [
+        [
+          30,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          30,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          30,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          150,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          30,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          15
+        ]
+      ],
+      "confusion_matrix_labels": [
+        "abrupt_turning",
+        "aggressive_acceleration",
+        "harsh_braking",
+        "normal_riding",
+        "pothole_impact",
+        "suspected_crash"
+      ],
+      "per_class": {
+        "abrupt_turning": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1_score": 1.0,
+          "support": 30
+        },
+        "aggressive_acceleration": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1_score": 1.0,
+          "support": 30
+        },
+        "harsh_braking": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1_score": 1.0,
+          "support": 30
+        },
+        "normal_riding": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1_score": 1.0,
+          "support": 150
+        },
+        "pothole_impact": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1_score": 1.0,
+          "support": 30
+        },
+        "suspected_crash": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1_score": 1.0,
+          "support": 15
+        }
+      }
+    },
+    "isolation_forest": {
+      "contamination": 0.04,
+      "trained_on": "diverse normal_riding windows (cruise, mod-accel, smooth-brake, ordinary-turn)",
+      "held_out_normal_false_positive_rate": 0.0333,
+      "held_out_abnormal_detection_rate": 1.0,
+      "precision": 0.9643,
+      "recall": 1.0,
+      "f1_score": 0.9818
+    },
+    "comparison_vs_previous": {
+      "previous_version": "rf-if-v1.0-exp",
+      "previous_if_normal_fp_rate": 0.0694,
+      "previous_if_abnormal_recall": 1.0,
+      "new_if_normal_fp_rate": 0.0333,
+      "new_if_abnormal_recall": 1.0,
+      "training_change": "Expanded normal_riding with steady cruise, moderate accel, smooth braking, and ordinary turning across 20-68 km/h."
+    }
+  },
+  "feature_importance": [
+    {
+      "feature": "speed_post_drop_ratio",
+      "label": "Post-Window Speed Ratio",
+      "importance": 0.1202
+    },
+    {
+      "feature": "gyro_mean",
+      "label": "Mean Angular Rate (deg/s)",
+      "importance": 0.1169
+    },
+    {
+      "feature": "gyro_max",
+      "label": "Peak Angular Rate (deg/s)",
+      "importance": 0.0949
+    },
+    {
+      "feature": "gyro_std",
+      "label": "Angular Rate Std (deg/s)",
+      "importance": 0.0808
+    },
+    {
+      "feature": "gyro_var",
+      "label": "Angular Rate Variance",
+      "importance": 0.0794
+    },
+    {
+      "feature": "accel_std",
+      "label": "Acceleration Variability (g)",
+      "importance": 0.0713
+    },
+    {
+      "feature": "accel_p2p",
+      "label": "Peak-to-Peak Acceleration (g)",
+      "importance": 0.063
+    },
+    {
+      "feature": "accel_max",
+      "label": "Peak Acceleration (g)",
+      "importance": 0.0623
+    },
+    {
+      "feature": "jerk_abs_mean",
+      "label": "Mean |Jerk| (g/s)",
+      "importance": 0.0425
+    },
+    {
+      "feature": "accel_energy",
+      "label": "Acceleration Signal Energy",
+      "importance": 0.0347
+    },
+    {
+      "feature": "accel_rms",
+      "label": "Acceleration RMS (g)",
+      "importance": 0.034
+    },
+    {
+      "feature": "accel_mean",
+      "label": "Mean Acceleration (g)",
+      "importance": 0.0315
+    },
+    {
+      "feature": "accel_gyro_corr",
+      "label": "Accel\u2013Gyro Correlation",
+      "importance": 0.0237
+    },
+    {
+      "feature": "speed_mean",
+      "label": "Mean Speed (km/h)",
+      "importance": 0.0236
+    },
+    {
+      "feature": "jerk_abs_max",
+      "label": "Peak |Jerk| (g/s)",
+      "importance": 0.0228
+    },
+    {
+      "feature": "fft_spectral_energy",
+      "label": "FFT Spectral Energy",
+      "importance": 0.0218
+    },
+    {
+      "feature": "linear_accel_mean",
+      "label": "Mean Linear Accel (no gravity, g)",
+      "importance": 0.0203
+    },
+    {
+      "feature": "linear_accel_std",
+      "label": "Linear Accel Variability (g)",
+      "importance": 0.0188
+    },
+    {
+      "feature": "speed_change_rate_mean",
+      "label": "Mean Speed Change (km/h/s)",
+      "importance": 0.0149
+    },
+    {
+      "feature": "linear_accel_max",
+      "label": "Peak Linear Accel (g)",
+      "importance": 0.0132
+    },
+    {
+      "feature": "speed_change_rate_min",
+      "label": "Max Deceleration Rate (km/h/s)",
+      "importance": 0.0092
+    },
+    {
+      "feature": "fft_high_freq_ratio",
+      "label": "High-Frequency Energy Ratio",
+      "importance": 0.0002
+    },
+    {
+      "feature": "fft_dom_freq_hz",
+      "label": "Dominant Frequency (Hz)",
+      "importance": 0.0
+    }
+  ]
+}

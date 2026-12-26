@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Settings, Save, RotateCcw, X, AlertCircle, CheckCircle2, Sliders, Shield, Scale } from 'lucide-react';
+import { Save, RotateCcw, X, AlertCircle, CheckCircle2, Sliders, Shield, Scale } from 'lucide-react';
 import { getSettings, updateSettings } from '../api';
 
 const DEFAULT_WEIGHTS = {
@@ -46,7 +46,7 @@ export default function SettingsModal({ isOpen, onClose, onSettingsUpdated }) {
         ...prev,
         ...data,
       }));
-    } catch (err) {
+    } catch {
       // fallback to defaults
     }
   };

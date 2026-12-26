@@ -7,18 +7,16 @@ import SensorStudio from './components/SensorStudio';
 import GpsMap from './components/GpsMap';
 import EmergencyModal from './components/EmergencyModal';
 import HistoryView from './components/HistoryView';
+import TripComparison from './components/TripComparison';
+import LiveMonitor from './components/LiveMonitor';
+import RiderIntelligence from './components/RiderIntelligence';
 import SettingsModal from './components/SettingsModal';
 import { checkHealth, getHistory, getAnalysis, loadPresetScenario, getSettings } from './api';
 import { 
-  ShieldCheck, 
-  Sparkles, 
-  FileText, 
   AlertTriangle, 
   Activity, 
   MapPin, 
-  Cpu, 
-  Download,
-  Info
+  Cpu
 } from 'lucide-react';
 
 export default function App() {
@@ -29,6 +27,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [emergencyOpen, setEmergencyOpen] = useState(false);
   const [selectedEventForEmergency, setSelectedEventForEmergency] = useState(null);
+  const [selectedEvent, setSelectedEvent] = useState(null);
   const [settings, setSettings] = useState(null);
 
   // Initialize app: ping health, fetch settings, load initial trip
@@ -39,14 +38,16 @@ export default function App() {
         if (health.status === 'ok') {
           setBackendOnline(true);
         }
-      } catch (err) {
+      } catch {
         setBackendOnline(false);
       }
 
       try {
         const s = await getSettings();
         setSettings(s);
-      } catch (e) {}
+      } catch {
+        // Optional settings fetch; UI falls back to defaults
+      }
 
       try {
         const hist = await getHistory();
@@ -68,6 +69,7 @@ export default function App() {
 
   const handleAnalysisComplete = (newAnalysis) => {
     setCurrentAnalysis(newAnalysis);
+    setSelectedEvent(null);
     setActiveTab('analysis');
   };
 
@@ -110,6 +112,8 @@ export default function App() {
                 <EventTable 
                   events={currentAnalysis.events || []}
                   onTriggerEmergency={handleTriggerEmergency}
+                  selectedEvent={selectedEvent}
+                  onSelectEvent={setSelectedEvent}
                 />
               </>
             )}
@@ -145,6 +149,8 @@ export default function App() {
               timeSeries={currentAnalysis?.time_series || []}
               events={currentAnalysis?.events || []}
               config={currentAnalysis?.config_snapshot || {}}
+              selectedEvent={selectedEvent}
+              onSelectEvent={setSelectedEvent}
             />
           </div>
         )}
@@ -177,7 +183,8 @@ export default function App() {
             <GpsMap 
               gpsPoints={currentAnalysis?.gps_points || []}
               events={currentAnalysis?.events || []}
-              onTriggerEmergency={handleTriggerEmergency}
+              selectedEvent={selectedEvent}
+              onSelectEvent={setSelectedEvent}
             />
           </div>
         )}
@@ -229,10 +236,28 @@ export default function App() {
           <HistoryView 
             onLoadAnalysis={(loaded) => {
               setCurrentAnalysis(loaded);
+              setSelectedEvent(null);
               setActiveTab('analysis');
             }}
             currentAnalysisId={currentAnalysis?.id}
           />
+        )}
+
+        {/* TAB 6: TRIP COMPARISON */}
+        {activeTab === 'compare' && (
+          <TripComparison />
+        )}
+
+        {/* TAB 7: LIVE MONITOR */}
+        {activeTab === 'live' && (
+          <LiveMonitor
+            onTriggerEmergency={handleTriggerEmergency}
+          />
+        )}
+
+        {/* TAB 8: RIDER INTELLIGENCE */}
+        {activeTab === 'intelligence' && (
+          <RiderIntelligence currentAnalysisId={currentAnalysis?.id} />
         )}
       </main>
 

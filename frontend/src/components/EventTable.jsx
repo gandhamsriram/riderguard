@@ -5,15 +5,13 @@ import {
   ArrowDownCircle, 
   RotateCw, 
   Zap, 
-  HelpCircle, 
   ChevronDown, 
   ChevronUp, 
   Search, 
-  Radio, 
   Download 
 } from 'lucide-react';
 
-export default function EventTable({ events = [], onTriggerEmergency }) {
+export default function EventTable({ events = [], onTriggerEmergency, selectedEvent = null, onSelectEvent = null }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [severityFilter, setSeverityFilter] = useState('ALL');
@@ -171,10 +169,18 @@ export default function EventTable({ events = [], onTriggerEmergency }) {
             <tbody>
               {filteredEvents.map((evt) => {
                 const isExpanded = expandedId === evt.id;
+                const isSelected = selectedEvent?.id === evt.id;
                 const isSevere = evt.severity === 'high' || evt.severity === 'critical';
                 return (
                   <React.Fragment key={evt.id}>
-                    <tr>
+                    <tr
+                      onClick={() => onSelectEvent && onSelectEvent(evt)}
+                      style={{
+                        cursor: onSelectEvent ? 'pointer' : 'default',
+                        background: isSelected ? 'hsla(186, 100%, 50%, 0.12)' : undefined,
+                        outline: isSelected ? '1px solid hsla(186, 100%, 50%, 0.45)' : undefined,
+                      }}
+                    >
                       <td>{getSeverityBadge(evt.severity)}</td>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontWeight: 600, color: 'var(--text-main)' }}>
@@ -184,6 +190,19 @@ export default function EventTable({ events = [], onTriggerEmergency }) {
                         <div style={{ fontSize: '0.725rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
                           {evt.detection_method}
                         </div>
+                        {evt.supporting_data?.ml_explain && (
+                          <div style={{ marginTop: '0.25rem', display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                            <span className="badge badge-medium" style={{ fontSize: '0.65rem', padding: '0.1rem 0.4rem' }}>
+                              ML: {evt.supporting_data.ml_explain.predicted_label}
+                              {evt.supporting_data.ml_explain.ml_confidence != null
+                                ? ` (${Math.round(evt.supporting_data.ml_explain.ml_confidence * 100)}%)`
+                                : ''}
+                            </span>
+                            {evt.supporting_data.ml_explain.is_anomaly && (
+                              <span className="badge badge-high" style={{ fontSize: '0.65rem', padding: '0.1rem 0.4rem' }}>ANOMALY</span>
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--accent-cyan)' }}>
                         {evt.magnitude != null ? evt.magnitude : '—'}
@@ -227,6 +246,31 @@ export default function EventTable({ events = [], onTriggerEmergency }) {
                     {isExpanded && (
                       <tr style={{ background: 'hsla(222, 47%, 9%, 0.9)' }}>
                         <td colSpan={6} style={{ padding: '1rem 1.25rem' }}>
+                          {evt.supporting_data?.ml_explain && (
+                            <div style={{
+                              marginBottom: '0.85rem',
+                              padding: '0.75rem 1rem',
+                              borderRadius: 'var(--radius-sm)',
+                              border: '1px solid hsla(186, 100%, 50%, 0.3)',
+                              background: 'hsla(186, 100%, 50%, 0.06)',
+                            }}>
+                              <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--accent-cyan)', marginBottom: '0.35rem' }}>
+                                Explainable AI Breakdown — {evt.supporting_data.ml_explain.predicted_label}
+                              </div>
+                              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>
+                                {evt.supporting_data.ml_explain.explanation}
+                              </div>
+                              {evt.supporting_data.ml_explain.top_features?.length > 0 && (
+                                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                  {evt.supporting_data.ml_explain.top_features.map((f, idx) => (
+                                    <span key={idx} className="badge badge-low" style={{ fontSize: '0.68rem', fontFamily: 'var(--font-mono)' }}>
+                                      {f.label}: {f.observed_value} (imp {(f.importance * 100).toFixed(1)}%)
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          )}
                           <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--accent-cyan)', marginBottom: '0.4rem' }}>
                             Supporting Sensor Telemetry & Threshold Parameters:
                           </div>

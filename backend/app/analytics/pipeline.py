@@ -93,6 +93,21 @@ def run_analysis(
         }
     )
 
+    # Step 5b (Phase 3): Hybrid AI/ML inference (RF + IsolationForest + post-impact check + Explainable AI)
+    # Falls back gracefully to rule-based if models are unavailable or corrupted.
+    from app.ml.inference import run_ml_analysis
+    ml_analysis = run_ml_analysis(
+        enriched_df=enriched_df,
+        events=events,
+        accident_result=accident_result,
+        safety_score=safety_score,
+        risk_classification=risk_classification,
+        score_breakdown=score_breakdown,
+    )
+    ml_status = ml_analysis.get("model_status", {})
+    analysis_method = ml_status.get("active_method", "rule_based")
+    model_version = ml_status.get("model_version")
+
     # Step 6: Build time series for visualization
     time_series = _build_time_series(enriched_df, features)
 
@@ -128,13 +143,15 @@ def run_analysis(
     # Limitations
     limitations = _determine_limitations(features, missing_signals, is_synthetic)
 
-    # Config snapshot for reproducibility
+    # Config snapshot for reproducibility (also holds Phase 2 signal processing metadata)
     config_snapshot = {
         "detection_config": detection_config,
         "scoring_weights": scoring_config,
         "units": units,
-        "analysis_method": "rule_based",
-        "version": "0.1.0",
+        "analysis_method": analysis_method,
+        "model_version": model_version,
+        "version": "0.3.0",
+        "signal_processing": features.get("signal_processing", {}),
     }
 
     completed_at = datetime.now(timezone.utc).isoformat()
@@ -162,11 +179,12 @@ def run_analysis(
         missing_signals=missing_signals,
         time_series=time_series,
         gps_points=gps_points,
-        analysis_method="rule_based",
-        model_version=None,
+        analysis_method=analysis_method,
+        model_version=model_version,
         config_snapshot=config_snapshot,
         is_synthetic=is_synthetic,
         limitations=limitations,
+        ml_analysis=ml_analysis,
     )
 
 
@@ -226,6 +244,17 @@ def _build_time_series(
             values["accel_x"] = _safe_float(row.get("accel_x"))
             values["accel_y"] = _safe_float(row.get("accel_y"))
             values["accel_z"] = _safe_float(row.get("accel_z"))
+            # Phase 2 processed signals (raw values above are preserved untouched)
+            if "linear_accel_magnitude" in df.columns:
+                values["linear_accel_magnitude"] = _safe_float(row.get("linear_accel_magnitude"))
+                values["linear_accel_x"] = _safe_float(row.get("linear_accel_x"))
+                values["linear_accel_y"] = _safe_float(row.get("linear_accel_y"))
+                values["linear_accel_z"] = _safe_float(row.get("linear_accel_z"))
+            if "linear_accel_jerk" in df.columns:
+                values["linear_accel_jerk"] = _safe_float(row.get("linear_accel_jerk"))
+            if "estimated_roll_deg" in df.columns:
+                values["estimated_roll_deg"] = _safe_float(row.get("estimated_roll_deg"))
+                values["estimated_pitch_deg"] = _safe_float(row.get("estimated_pitch_deg"))
 
         if features.get("has_gyro"):
             values["gyro_magnitude"] = _safe_float(row.get("gyro_magnitude"))
@@ -254,39 +283,46 @@ def _build_gps_points(
     features: Dict[str, Any],
     events: List[DetectedEvent],
 ) -> List[GPSPoint]:
-    """Build GPS point data for map visualization."""
+    """Build GPS point data for map visualization, always preserving event rows."""
     if not features.get("has_gps"):
         return []
 
-    points = []
-    max_points = 1000
-
-    df = enriched_df
-    if len(df) > max_points:
-        step = len(df) // max_points
-        df = df.iloc[::step].copy()
-
-    # Create event row index set for marking
     event_rows = {e.row_index: e.id for e in events}
+    valid_mask = (
+        enriched_df["gps_lat"].notna()
+        & enriched_df["gps_lon"].notna()
+        & (enriched_df["gps_lat"] >= -90)
+        & (enriched_df["gps_lat"] <= 90)
+        & (enriched_df["gps_lon"] >= -180)
+        & (enriched_df["gps_lon"] <= 180)
+    )
+    valid_df = enriched_df.loc[valid_mask]
+    if valid_df.empty:
+        return []
 
+    max_points = 1000
+    if len(valid_df) > max_points:
+        step = max(1, len(valid_df) // max_points)
+        sampled_positions = set(range(0, len(valid_df), step))
+        row_idx_col = valid_df["row_index"].to_numpy()
+        for pos, r_idx in enumerate(row_idx_col):
+            if int(r_idx) in event_rows:
+                sampled_positions.add(pos)
+        df = valid_df.iloc[sorted(sampled_positions)].copy()
+    else:
+        df = valid_df
+
+    points = []
     for _, row in df.iterrows():
-        lat = row.get("gps_lat")
-        lon = row.get("gps_lon")
-
-        if pd.isna(lat) or pd.isna(lon):
-            continue
-
-        # Validate GPS range
-        if lat < -90 or lat > 90 or lon < -180 or lon > 180:
-            continue
-
-        row_idx = int(row.get("row_index", 0))
+        lat = float(row["gps_lat"])
+        lon = float(row["gps_lon"])
+        row_idx = int(row["row_index"]) if pd.notna(row.get("row_index")) else 0
         timestamp = str(row["timestamp"]) if pd.notna(row.get("timestamp")) else None
         event_id = event_rows.get(row_idx)
 
         points.append(GPSPoint(
-            lat=float(lat),
-            lon=float(lon),
+            lat=lat,
+            lon=lon,
             timestamp=timestamp,
             row_index=row_idx,
             event_id=event_id,

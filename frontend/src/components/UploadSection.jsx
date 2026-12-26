@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { 
   UploadCloud, 
   FileSpreadsheet, 
@@ -8,11 +8,10 @@ import {
   ArrowRight, 
   Download, 
   RefreshCw, 
-  HelpCircle,
   FileCheck,
   Layers
 } from 'lucide-react';
-import { uploadDataset, validateMapping, runAnalysis, loadPresetScenario, getDemoFileUrl } from '../api';
+import { uploadDataset, previewWorksheet, runAnalysis, loadPresetScenario, getDemoFileUrl, getRiders, getVehicles } from '../api';
 
 const CANONICAL_FIELDS = [
   { key: 'timestamp', label: 'Timestamp', desc: 'Temporal sequencing & interval check', required: false },
@@ -42,7 +41,20 @@ export default function UploadSection({ onAnalysisComplete, isAnalyzing, setIsAn
   const [errorMsg, setErrorMsg] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [presetLoading, setPresetLoading] = useState(false);
+  const [riders, setRiders] = useState([]);
+  const [vehicles, setVehicles] = useState([]);
+  const [selectedRiderId, setSelectedRiderId] = useState('');
+  const [selectedVehicleId, setSelectedVehicleId] = useState('');
   const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    Promise.all([getRiders(), getVehicles()])
+      .then(([r, v]) => {
+        setRiders(r.riders || []);
+        setVehicles(v.vehicles || []);
+      })
+      .catch(() => {});
+  }, []);
 
   const handleFile = async (file, worksheet = null) => {
     setErrorMsg('');
@@ -70,9 +82,30 @@ export default function UploadSection({ onAnalysisComplete, isAnalyzing, setIsAn
 
   const handleWorksheetChange = async (ws) => {
     setSelectedWorksheet(ws);
-    // Re-parse with worksheet
-    if (fileInputRef.current?.files?.[0]) {
-      handleFile(fileInputRef.current.files[0], ws);
+    if (!uploadData?.upload_id) return;
+    setErrorMsg('');
+    setIsUploading(true);
+    try {
+      const preview = await previewWorksheet(uploadData.upload_id, ws);
+      setUploadData(prev => ({
+        ...prev,
+        file_info: {
+          ...prev.file_info,
+          columns: preview.columns,
+          row_count: preview.row_count,
+          column_count: preview.columns.length,
+          selected_worksheet: ws,
+        },
+        data_quality: preview.data_quality,
+        preview_rows: preview.preview_rows,
+        auto_mapping: preview.auto_mapping,
+      }));
+      setMapping(preview.auto_mapping || {});
+      setValidationWarnings(preview.data_quality?.warnings || []);
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to load selected worksheet.');
+    } finally {
+      setIsUploading(false);
     }
   };
 
@@ -95,7 +128,9 @@ export default function UploadSection({ onAnalysisComplete, isAnalyzing, setIsAn
         uploadData.upload_id,
         mapping,
         units,
-        selectedWorksheet
+        selectedWorksheet,
+        selectedRiderId || null,
+        selectedVehicleId || null
       );
       onAnalysisComplete(result);
     } catch (err) {
@@ -285,6 +320,7 @@ export default function UploadSection({ onAnalysisComplete, isAnalyzing, setIsAn
                   className="form-select" 
                   value={selectedWorksheet}
                   onChange={(e) => handleWorksheetChange(e.target.value)}
+                  disabled={isUploading}
                   style={{ width: 'auto', padding: '0.35rem 0.65rem' }}
                 >
                   {uploadData.file_info.worksheets.map(ws => (
@@ -354,6 +390,34 @@ export default function UploadSection({ onAnalysisComplete, isAnalyzing, setIsAn
               >
                 <option value="km/h">Kilometers/hour (km/h)</option>
                 <option value="m/s">Meters/second (m/s)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="form-label">Rider Profile (Optional)</label>
+              <select
+                className="form-select"
+                value={selectedRiderId}
+                onChange={(e) => setSelectedRiderId(e.target.value)}
+              >
+                <option value="">-- Unassigned --</option>
+                {riders.map(r => (
+                  <option key={r.id} value={r.id}>{r.display_name}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="form-label">Vehicle Profile (Optional)</label>
+              <select
+                className="form-select"
+                value={selectedVehicleId}
+                onChange={(e) => setSelectedVehicleId(e.target.value)}
+              >
+                <option value="">-- Unassigned --</option>
+                {vehicles.map(v => (
+                  <option key={v.id} value={v.id}>{v.name}</option>
+                ))}
               </select>
             </div>
           </div>

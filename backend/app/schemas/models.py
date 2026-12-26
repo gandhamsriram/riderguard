@@ -105,6 +105,8 @@ class AnalysisRequest(BaseModel):
     column_mapping: Dict[str, str]
     units: Dict[str, str] = {}
     selected_worksheet: Optional[str] = None
+    rider_id: Optional[str] = None
+    vehicle_id: Optional[str] = None
 
 
 class ScoreBreakdownItem(BaseModel):
@@ -183,6 +185,9 @@ class AnalysisResult(BaseModel):
     config_snapshot: Dict[str, Any] = {}
     is_synthetic: bool = False
     limitations: List[str] = []
+    ml_analysis: Optional[Dict[str, Any]] = None
+    rider_id: Optional[str] = None
+    vehicle_id: Optional[str] = None
 
 
 # ── History ──────────────────────────────────────────────────────────
@@ -200,6 +205,8 @@ class AnalysisSummary(BaseModel):
     status: str
     is_synthetic: bool = False
     analysis_method: str = "rule_based"
+    rider_id: Optional[str] = None
+    vehicle_id: Optional[str] = None
 
 
 class HistoryResponse(BaseModel):

@@ -76,12 +76,18 @@ async def load_preset_analysis(scenario: str = "mixed", duration_minutes: float 
     Generate and analyze a synthetic riding trip in one step.
     Allows zero-friction exploration without needing an Excel upload.
     """
+    import asyncio
+    import logging
     import uuid
+    from fastapi import HTTPException
     from app.services.synthetic_data import generate_synthetic_dataset
     from app.analytics.pipeline import run_analysis
     from app.api.analysis import store_result
 
-    df = generate_synthetic_dataset(
+    logger = logging.getLogger(__name__)
+
+    df = await asyncio.to_thread(
+        generate_synthetic_dataset,
         duration_minutes=duration_minutes,
         sampling_rate_hz=10.0,
         include_gps=True,
@@ -114,7 +120,8 @@ async def load_preset_analysis(scenario: str = "mixed", duration_minutes: float 
     analysis_id = str(uuid.uuid4())
     filename = f"synthetic_preset_{scenario}_trip.xlsx"
 
-    result = run_analysis(
+    result = await asyncio.to_thread(
+        run_analysis,
         df=df,
         column_mapping=mapping,
         units=units,
@@ -125,8 +132,12 @@ async def load_preset_analysis(scenario: str = "mixed", duration_minutes: float 
 
     try:
         await store_result(result)
-    except Exception:
-        pass
+    except Exception as e:
+        logger.exception("Failed to persist preset analysis '%s' to SQLite.", analysis_id)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Preset analysis generated but failed to persist: {str(e)}",
+        )
 
     return result
 

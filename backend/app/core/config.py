@@ -57,6 +57,15 @@ class Settings(BaseSettings):
     EMERGENCY_CONTACT_PHONE: str = ""
     EMERGENCY_SIMULATION_ENABLED: bool = True
 
+    # Phase 4: Production readiness, upload TTL, realtime buffers & security
+    UPLOAD_TTL_HOURS: int = 24
+    LIVE_BUFFER_MAX_SAMPLES: int = 600
+    LIVE_ALERT_COOLDOWN_SECONDS: float = 4.0
+    RATE_LIMIT_REQUESTS_PER_MINUTE: int = 240
+    AUTH_REQUIRED: bool = False
+    JWT_SECRET: str = ""  # Must be set via env var when AUTH_REQUIRED=True
+    JWT_ALGORITHM: str = "HS256"
+
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"

@@ -18,7 +18,7 @@ async def list_analyses():
         cursor = await db.execute(
             """SELECT id, filename, created_at, safety_score, risk_classification,
                       event_count, crash_event_count, verdict, status, is_synthetic,
-                      analysis_method
+                      analysis_method, rider_id, vehicle_id
                FROM analyses
                ORDER BY created_at DESC"""
         )
@@ -39,6 +39,8 @@ async def list_analyses():
                 status=rd["status"],
                 is_synthetic=bool(rd.get("is_synthetic", 0)),
                 analysis_method=rd.get("analysis_method", "rule_based"),
+                rider_id=rd.get("rider_id"),
+                vehicle_id=rd.get("vehicle_id"),
             ))
 
         return HistoryResponse(analyses=analyses, total=len(analyses))

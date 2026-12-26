@@ -20,6 +20,11 @@ htmlcov/
 # Database & Runtime Uploads
 backend/riderguard.db
 backend/riderguard.db-journal
+backend/riderguard.db-wal
+backend/riderguard.db-shm
+backend/backups/
+*.db-wal
+*.db-shm
 backend/uploads/*
 !backend/uploads/.gitkeep
 

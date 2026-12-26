@@ -8,7 +8,9 @@ import {
   Settings, 
   FileDown, 
   Cpu, 
-  Radio 
+  GitCompare,
+  Radio,
+  BrainCircuit
 } from 'lucide-react';
 import { getReportDownloadUrl } from '../api';
 
@@ -17,8 +19,7 @@ export default function Header({
   setActiveTab, 
   backendOnline, 
   currentAnalysis, 
-  onOpenSettings,
-  onOpenPresetModal
+  onOpenSettings
 }) {
   return (
     <header className="top-nav">
@@ -64,6 +65,24 @@ export default function Header({
         </button>
 
         <button 
+          className={`nav-tab-btn ${activeTab === 'intelligence' ? 'active' : ''}`}
+          onClick={() => setActiveTab('intelligence')}
+          id="tab-btn-intelligence"
+        >
+          <BrainCircuit size={16} />
+          <span>Rider Intelligence</span>
+        </button>
+
+        <button 
+          className={`nav-tab-btn ${activeTab === 'live' ? 'active' : ''}`}
+          onClick={() => setActiveTab('live')}
+          id="tab-btn-live"
+        >
+          <Radio size={16} />
+          <span>Live Monitor</span>
+        </button>
+
+        <button 
           className={`nav-tab-btn ${activeTab === 'sensor-studio' ? 'active' : ''}`}
           onClick={() => setActiveTab('sensor-studio')}
           id="tab-btn-sensor"
@@ -97,6 +116,15 @@ export default function Header({
         >
           <Clock size={16} />
           <span>Trip History</span>
+        </button>
+
+        <button 
+          className={`nav-tab-btn ${activeTab === 'compare' ? 'active' : ''}`}
+          onClick={() => setActiveTab('compare')}
+          id="tab-btn-compare"
+        >
+          <GitCompare size={16} />
+          <span>Compare</span>
         </button>
       </nav>
 

@@ -5,8 +5,6 @@ import {
   Activity, 
   CheckCircle, 
   XCircle, 
-  Clock, 
-  HelpCircle, 
   Cpu, 
   Gauge, 
   Flame, 
@@ -170,10 +168,141 @@ export default function OverviewDashboard({ analysis, onOpenEmergency }) {
           <div className="metric-info">
             <div className="metric-label">Data Points Processed</div>
             <div className="metric-value">{totalRows.toLocaleString()}</div>
-            <div className="metric-meta">{analysis.available_signals.length} sensor channels active</div>
+            <div className="metric-meta">
+              {analysis.available_signals?.length > 0
+                ? `${analysis.available_signals.length} sensor channels active`
+                : 'Legacy record (channel list not saved)'}
+            </div>
           </div>
         </div>
       </div>
+
+      {/* Phase 3: AI Intelligence Summary & Rider Behavior Report */}
+      {analysis.ml_analysis && (() => {
+        const ml = analysis.ml_analysis;
+        const ms = ml.model_status || {};
+        const hy = ml.hybrid_assessment || {};
+        const br = ml.behavior_report || {};
+        const confPct = ml.avg_ml_confidence != null ? `${(ml.avg_ml_confidence * 100).toFixed(1)}%` : 'N/A';
+
+        return (
+          <div className="grid-2">
+            <div className="card">
+              <div className="card-header">
+                <div>
+                  <div className="card-title">
+                    <Cpu size={18} color="var(--accent-cyan)" />
+                    <span>AI Intelligence Summary</span>
+                  </div>
+                  <div className="card-subtitle">
+                    Hybrid rule-based + Random Forest + Isolation Forest assessment
+                  </div>
+                </div>
+                <span className={`badge ${ms.status === 'ready' ? 'badge-low' : 'badge-medium'}`}>
+                  {ms.status === 'ready' ? 'ML READY' : 'FALLBACK'}
+                </span>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem', marginBottom: '1rem' }}>
+                <div style={{ padding: '0.75rem', borderRadius: 'var(--radius-sm)', background: 'hsla(222, 47%, 9%, 0.7)', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Model Version</div>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.85rem', fontWeight: 700, color: 'var(--accent-cyan)' }}>
+                    {ms.model_version || 'rule_based'}
+                  </div>
+                  {ms.experimental && (
+                    <div style={{ fontSize: '0.68rem', color: 'var(--accent-amber)', marginTop: '0.15rem' }}>
+                      Experimental ({ms.dataset_type})
+                    </div>
+                  )}
+                </div>
+
+                <div style={{ padding: '0.75rem', borderRadius: 'var(--radius-sm)', background: 'hsla(222, 47%, 9%, 0.7)', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Hybrid Assessment</div>
+                  <div style={{ fontSize: '0.9rem', fontWeight: 700, color: hy.emergency_recommended ? 'var(--accent-rose)' : 'var(--status-safe)' }}>
+                    {hy.assessment_label || 'Normal Riding'}
+                  </div>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
+                    {hy.post_impact_inactivity ? 'Post-impact stillness detected' : 'Motion continuity checked'}
+                  </div>
+                </div>
+
+                <div style={{ padding: '0.75rem', borderRadius: 'var(--radius-sm)', background: 'hsla(222, 47%, 9%, 0.7)', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Anomalous Windows (IF)</div>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.1rem', fontWeight: 800, color: ml.anomaly_count > 0 ? 'var(--accent-amber)' : 'var(--status-safe)' }}>
+                    {ml.anomaly_count ?? 0}
+                  </div>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Anomaly ≠ accident</div>
+                </div>
+
+                <div style={{ padding: '0.75rem', borderRadius: 'var(--radius-sm)', background: 'hsla(222, 47%, 9%, 0.7)', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Avg Classifier Confidence</div>
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)' }}>
+                    {confPct}
+                  </div>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Not crash probability</div>
+                </div>
+              </div>
+
+              {hy.reasons?.length > 0 && (
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                  <strong style={{ color: 'var(--text-main)' }}>Evidence:</strong>
+                  <ul style={{ paddingLeft: '1.15rem', marginTop: '0.3rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                    {hy.reasons.map((r, i) => <li key={i}>{r}</li>)}
+                  </ul>
+                </div>
+              )}
+            </div>
+
+            <div className="card">
+              <div className="card-header">
+                <div>
+                  <div className="card-title">
+                    <ShieldCheck size={18} color="var(--accent-emerald)" />
+                    <span>Rider Behaviour Intelligence Report</span>
+                  </div>
+                  <div className="card-subtitle">
+                    Derived from detected events, ML behavior segments, and score factors
+                  </div>
+                </div>
+                <span className={`badge ${br.overall_behavior === 'Normal' ? 'badge-low' : br.overall_behavior === 'Suspected Crash' ? 'badge-critical' : 'badge-high'}`}>
+                  {br.overall_behavior || 'Normal'}
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', gap: '1rem', marginBottom: '0.9rem', fontSize: '0.82rem', flexWrap: 'wrap' }}>
+                <div><span style={{ color: 'var(--text-muted)' }}>Normal Riding:</span> <strong style={{ color: 'var(--status-safe)', fontFamily: 'var(--font-mono)' }}>{br.normal_riding_pct ?? 0}%</strong></div>
+                <div><span style={{ color: 'var(--text-muted)' }}>Aggressive Segments:</span> <strong style={{ color: 'var(--accent-amber)', fontFamily: 'var(--font-mono)' }}>{br.aggressive_riding_pct ?? 0}%</strong></div>
+                <div><span style={{ color: 'var(--text-muted)' }}>Harsh Braking:</span> <strong style={{ fontFamily: 'var(--font-mono)' }}>{br.harsh_braking_events ?? 0}</strong></div>
+                <div><span style={{ color: 'var(--text-muted)' }}>Crash Events:</span> <strong style={{ color: 'var(--accent-rose)', fontFamily: 'var(--font-mono)' }}>{br.suspected_crash_events ?? 0}</strong></div>
+              </div>
+
+              {br.contributing_factors?.length > 0 && (
+                <div style={{ marginBottom: '0.85rem' }}>
+                  <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                    Main Safety-Score Factors:
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                    {br.contributing_factors.map((cf, i) => (
+                      <span key={i} className={`badge ${cf.impact === 'high' ? 'badge-critical' : cf.impact === 'moderate' ? 'badge-high' : 'badge-low'}`} style={{ fontSize: '0.7rem' }}>
+                        {cf.category}: {cf.score}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--accent-cyan)', marginBottom: '0.35rem' }}>
+                  Recommendations for Safer Riding:
+                </div>
+                <ul style={{ paddingLeft: '1.15rem', fontSize: '0.79rem', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '0.3rem', lineHeight: 1.45 }}>
+                  {(br.recommendations || []).map((rec, i) => <li key={i}>{rec}</li>)}
+                </ul>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Category Score Breakdown & Methodology */}
       <div className="grid-2">
